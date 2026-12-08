@@ -1,9 +1,11 @@
+
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { vagas } from "@/data/vagas";
+import { buscarVaga } from "@/lib/api";
 
 import DescricaoDaVaga from "@/components/DescricaoDaVaga";
 import BotaoCopiarLink from "@/components/BotaoCopiarLink";
+import FormularioCandidatura from "@/components/FormularioCandidatura";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -11,9 +13,9 @@ type PageProps = {
 
 export default async function DetalhesVagaPage({ params }: PageProps) {
   const { id } = await params;
-  const vaga = vagas.find((item) => item.id === id);
+  const vaga = await buscarVaga(id);
 
-  if (!vaga) {
+  if (!vaga || vaga.arquivada) {
     notFound();
   }
 
@@ -56,6 +58,18 @@ export default async function DetalhesVagaPage({ params }: PageProps) {
           Descrição da vaga
         </h2>
         <DescricaoDaVaga texto={vaga.descricao} />
+      </section>
+
+      <section className="mb-8 rounded-xl border border-neutral-200 p-5">
+        <h2 className="text-lg font-semibold mb-3">
+          Gostou desta oportunidade?
+        </h2>
+
+        <p className="text-sm text-neutral-600 mb-4">
+          Envie sua candidatura e mostre suas habilidades para a empresa.
+        </p>
+
+        <FormularioCandidatura vagaId={vaga.id} />
       </section>
 
       <footer className="pt-6 border-t border-neutral-200 flex items-center justify-between">
