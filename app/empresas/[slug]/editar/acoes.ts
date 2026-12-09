@@ -1,6 +1,9 @@
 "use server";
 
 import { guardarEmpresa, buscarEmpresa } from "@/lib/api";
+import { usuarioAtual } from "@/lib/usuario";
+import { podeEditarEmpresa } from "@/lib/permissoes";
+import { updateTag } from "next/cache";
 import { EsquemaDaEmpresa } from "@/lib/esquemas";
 import { revalidatePath } from "next/cache";
 
@@ -18,6 +21,7 @@ export type EstadoDaEmpresa = {
 };
 
 export async function salvarEmpresa(
+  slug: string,
   estadoAnterior: EstadoDaEmpresa,
   dados: FormData,
 ): Promise<EstadoDaEmpresa> {
@@ -26,7 +30,10 @@ export async function salvarEmpresa(
     sobre: String(dados.get("sobre") ?? ""),
     site: String(dados.get("site") ?? ""),
   };
-  const slug = String(dados.get("slug") ?? "");
+  const pessoa = await usuarioAtual();
+  if (!pessoa || !podeEditarEmpresa(pessoa, slug)) {
+    return { ok: false, mensagem: "", erros: { geral: "Só a conta responsável por esta empresa pode editar o perfil." }, valores };
+  }
 
   try {
     const analise = EsquemaDaEmpresa.safeParse(valores);
@@ -50,13 +57,16 @@ export async function salvarEmpresa(
       };
     }
 
-    guardarEmpresa({
+    const gravou = await guardarEmpresa({
       ...empresaAtual,
       ...analise.data,
       slug: empresaAtual.slug,
     });
+    if (!gravou.ok) return { ok: false, mensagem: gravou.mensagem, erros: { ...gravou.erros, geral: gravou.mensagem }, valores };
 
     // O índice e o perfil são rotas distintas; revalidar só uma deixa a outra desatualizada.
+    updateTag("empresas");
+    updateTag("vagas");
     revalidatePath("/empresas");
     revalidatePath(`/empresas/${empresaAtual.slug}`);
 

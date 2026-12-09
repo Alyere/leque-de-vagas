@@ -24,9 +24,9 @@ const estiloCampo = {
 };
 
 export default function FormularioDeCandidatura({
-  tituloDaVaga,
+  vagaId,
 }: {
-  tituloDaVaga: string;
+  vagaId: string;
 }) {
   const [estado, acaoDoForm] = useActionState(
     enviarCandidatura,
@@ -48,42 +48,7 @@ export default function FormularioDeCandidatura({
 
   return (
     <form action={acaoDoForm} noValidate style={{ display: "grid", gap: "16px" }}>
-      <input type="hidden" name="tituloDaVaga" value={tituloDaVaga} />
-
-      <label style={{ display: "grid", gap: "8px", color: "var(--text-muted)" }}>
-        Nome
-        <input
-          name="nome"
-          autoComplete="name"
-          defaultValue={estado.valores.nome}
-          aria-invalid={Boolean(estado.erros.nome)}
-          aria-describedby={estado.erros.nome ? "candidatura-erro-nome" : undefined}
-          style={estiloCampo}
-        />
-        {estado.erros.nome ? (
-          <span id="candidatura-erro-nome" className="vaga-erro">
-            {estado.erros.nome}
-          </span>
-        ) : null}
-      </label>
-
-      <label style={{ display: "grid", gap: "8px", color: "var(--text-muted)" }}>
-        E-mail
-        <input
-          name="email"
-          type="email"
-          autoComplete="email"
-          defaultValue={estado.valores.email}
-          aria-invalid={Boolean(estado.erros.email)}
-          aria-describedby={estado.erros.email ? "candidatura-erro-email" : undefined}
-          style={estiloCampo}
-        />
-        {estado.erros.email ? (
-          <span id="candidatura-erro-email" className="vaga-erro">
-            {estado.erros.email}
-          </span>
-        ) : null}
-      </label>
+      <input type="hidden" name="vagaId" value={vagaId} />
 
       <label style={{ display: "grid", gap: "8px", color: "var(--text-muted)" }}>
         Habilidades

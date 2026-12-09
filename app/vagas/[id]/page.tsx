@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { buscarVaga, listarVagas } from "@/lib/api";
 import DescricaoDaVaga from "@/components/DescricaoDaVaga";
 import BotaoCopiarLink from "@/components/BotaoCopiarLink";
-import FormularioDeCandidatura from "@/components/FormularioDeCandidatura";
+import CandidaturaDaVaga, { EditarVagaLink } from "@/components/CandidaturaDaVaga";
 
 export async function generateStaticParams() {
   const vagas = await listarVagas();
@@ -165,7 +165,7 @@ export default async function DetalhesVagaPage({ params }: PageProps) {
               padding: "24px",
             }}
           >
-            <FormularioDeCandidatura tituloDaVaga={vaga.titulo} />
+            <CandidaturaDaVaga vagaId={vaga.id} />
           </div>
         </section>
 
@@ -181,20 +181,8 @@ export default async function DetalhesVagaPage({ params }: PageProps) {
         >
           <BotaoCopiarLink />
 
-          <Link
-            href={`/vagas/${vaga.id}/editar`}
-            style={{
-              padding: "10px 16px",
-              borderRadius: "8px",
-              border: "1px solid var(--border)",
-              background: "rgba(255, 20, 147, 0.1)",
-              color: "var(--pink-light)",
-              fontWeight: 600,
-              fontSize: "0.9rem",
-            }}
-          >
-            Editar vaga
-          </Link>
+          <EditarVagaLink id={vaga.id} autorId={vaga.autorId} />
+          {/* autorização real também é conferida na página e na Server Action de edição */}
         </footer>
       </div>
     </main>

@@ -2,6 +2,7 @@
 
 export default function ErrorBoundary({ error, reset,}: { error: Error; reset: () => void;}) 
   {
+  void error;
   return (
     <main
       style={{

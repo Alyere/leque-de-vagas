@@ -1,14 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Vaga } from "@/lib/tipos";
 import BotaoDeEnviar from "@/components/BotaoDeEnviar";
 import { arquivar } from "@/app/vagas/acoes";
+import { Vaga } from "@/lib/tipos";
 
 type MuralDeVagasProps = {
   vagas: Vaga[];
   ultimaAtualizacao: string;
+  pessoaId?: string;
 };
 
 const TODAS = "Todas";
@@ -244,9 +246,29 @@ const estilos = `
 }
 `;
 
-export default function MuralDeVagas({ vagas, ultimaAtualizacao }: MuralDeVagasProps) {
-  const [busca, setBusca] = useState("");
-  const [area, setArea] = useState(TODAS);
+export default function MuralDeVagas({ vagas, ultimaAtualizacao, pessoaId }: MuralDeVagasProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [busca, setBusca] = useState(searchParams.get("q") ?? "");
+  const [area, setArea] = useState(searchParams.get("area") ?? TODAS);
+  const aceitaIniciante = searchParams.get("aceitaIniciante") === "true";
+
+  function atualizarUrl(proximos: { q?: string; area?: string; aceitaIniciante?: boolean }) {
+    const parametros = new URLSearchParams(searchParams.toString());
+    if (proximos.q !== undefined) {
+      if (proximos.q) parametros.set("q", proximos.q);
+      else parametros.delete("q");
+    }
+    if (proximos.area !== undefined) {
+      if (proximos.area !== TODAS) parametros.set("area", proximos.area);
+      else parametros.delete("area");
+    }
+    if (proximos.aceitaIniciante !== undefined) {
+      if (proximos.aceitaIniciante) parametros.set("aceitaIniciante", "true");
+      else parametros.delete("aceitaIniciante");
+    }
+    router.replace(`/vagas${parametros.size ? `?${parametros}` : ""}`, { scroll: false });
+  }
 
   const areas = useMemo(
     () => [TODAS, ...new Set(vagas.map((vaga) => vaga.area))],
@@ -260,15 +282,16 @@ export default function MuralDeVagas({ vagas, ultimaAtualizacao }: MuralDeVagasP
         normalizar(vaga.titulo).includes(termo) ||
         normalizar(vaga.empresa).includes(termo);
       const correspondeArea = area === TODAS || vaga.area === area;
-      return correspondeBusca && correspondeArea;
+      const correspondeIniciante = !aceitaIniciante || vaga.aceitaIniciante;
+      return correspondeBusca && correspondeArea && correspondeIniciante;
     });
-  }, [vagas, busca, area]);
+  }, [vagas, busca, area, aceitaIniciante]);
 
-  const filtrando = busca.trim() !== "" || area !== TODAS;
+  const filtrando = busca.trim() !== "" || area !== TODAS || aceitaIniciante;
 
   function limparFiltros() {
-    setBusca("");
-    setArea(TODAS);
+    setBusca(""); setArea(TODAS);
+    router.replace("/vagas", { scroll: false });
   }
 
   return (
@@ -337,7 +360,7 @@ export default function MuralDeVagas({ vagas, ultimaAtualizacao }: MuralDeVagasP
             placeholder="Buscar por cargo ou empresa..."
             aria-label="Buscar vagas por cargo ou empresa"
             value={busca}
-            onChange={(e) => setBusca(e.target.value)}
+            onChange={(e) => { setBusca(e.target.value); atualizarUrl({ q: e.target.value }); }}
           />
 
           <div className="mural-chips" role="group" aria-label="Filtrar por área">
@@ -347,12 +370,14 @@ export default function MuralDeVagas({ vagas, ultimaAtualizacao }: MuralDeVagasP
                 type="button"
                 className="mural-chip"
                 aria-pressed={area === a}
-                onClick={() => setArea(a)}
+                onClick={() => { setArea(a); atualizarUrl({ area: a }); }}
               >
                 {a}
               </button>
             ))}
           </div>
+
+          <label><input type="checkbox" checked={aceitaIniciante} onChange={(e) => atualizarUrl({ aceitaIniciante: e.target.checked })} /> Aceita iniciante</label>
 
           <div className="mural-status">
             <span aria-live="polite">
@@ -404,12 +429,12 @@ export default function MuralDeVagas({ vagas, ultimaAtualizacao }: MuralDeVagasP
                 )}
               </div>
 
-              <form action={arquivar} className="mural-arquivar-form">
+              {pessoaId && vaga.autorId === pessoaId ? <form action={arquivar} className="mural-arquivar-form">
                 <input type="hidden" name="id" value={vaga.id} />
                 <BotaoDeEnviar className="mural-arquivar" pendingText="Arquivando…">
                   Arquivar
                 </BotaoDeEnviar>
-              </form>
+              </form> : null}
             </article>
           ))}
         </div>

@@ -1,8 +1,9 @@
 "use server";
 
-import { guardarVaga, listarEmpresas } from "@/lib/api";
+import { guardarVaga } from "@/lib/api";
+import { usuarioAtual } from "@/lib/usuario";
+import { updateTag } from "next/cache";
 import { EsquemaDaVaga } from "@/lib/esquemas";
-import type { Vaga } from "@/lib/tipos";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -19,8 +20,12 @@ export async function criarVaga(
   let vagaId: string;
 
   try {
+    const pessoa = await usuarioAtual();
+    if (!pessoa || pessoa.papel !== "empresa" || !pessoa.empresaSlug) {
+      return { ok: false, erros: { geral: "Entre com uma conta de empresa para publicar." }, valores: {} };
+    }
     const valores = Object.fromEntries(dados);
-    const analise = EsquemaDaVaga.safeParse(valores);
+    const analise = EsquemaDaVaga.safeParse({ ...valores, empresaSlug: pessoa.empresaSlug });
 
     if (!analise.success) {
       const erros = Object.fromEntries(
@@ -34,31 +39,19 @@ export async function criarVaga(
       };
     }
 
-    const empresas = await listarEmpresas();
-    const empresa = empresas.find(({ slug }) => slug === analise.data.empresaSlug);
-
-    if (!empresa) {
-      return {
-        ok: false,
-        erros: { empresaSlug: "Selecione uma empresa existente." },
-        valores: valores as Record<string, string | number | boolean>,
-      };
-    }
-
-    const vaga: Vaga = {
-      id: crypto.randomUUID(),
+    const vaga = {
       titulo: analise.data.titulo,
-      empresa: empresa.nome,
-      empresaSlug: analise.data.empresaSlug,
+      empresaSlug: pessoa.empresaSlug,
       area: analise.data.area,
       senioridade: analise.data.senioridade,
       local: analise.data.local,
       aceitaIniciante: analise.data.aceitaIniciante,
       descricao: analise.data.descricao,
     };
-    vagaId = vaga.id;
-    console.log(`[acao] vaga criada: ${vaga.titulo} (${vaga.id})`);
-    guardarVaga(vaga);
+    const gravou = await guardarVaga(vaga, pessoa.id);
+    if (!gravou.ok) return { ok: false, erros: { ...gravou.erros, geral: gravou.mensagem }, valores: valores as Record<string, string | number | boolean> };
+    vagaId = gravou.dado.id;
+    updateTag("vagas");
     revalidatePath("/vagas");
   } catch (erro) {
     console.error("[acao] erro ao criar vaga:", erro);

@@ -1,15 +1,14 @@
 "use client";
 
+import { useState } from "react";
+
 export default function BotaoCurtir() {
-    let curtido = false;
+    const [curtido, setCurtido] = useState(false);
 
     return (
         <button
             type="button"
-            onClick={() => {
-                curtido = !curtido;
-            }
-            }
+            onClick={() => setCurtido((atual) => !atual)}
         >
             {curtido ? "Descurtir" : "Curtir"}
         </button>

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Cabecalho from "@/components/Cabecalho";
 import "../globals.css";
 
 // vira <title> e <meta name="description"> sozinho

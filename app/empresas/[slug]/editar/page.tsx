@@ -1,6 +1,10 @@
 import { notFound } from "next/navigation";
 import { buscarEmpresa } from "@/lib/api";
 import FormularioEditarEmpresa from "./formulario";
+import { auth } from "@/auth";
+import { redirect } from "next/navigation";
+import { pessoaApi } from "@/lib/api";
+import { podeEditarEmpresa } from "@/lib/permissoes";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -13,6 +17,10 @@ export default async function EditarEmpresaPage({ params }: PageProps) {
   if (!empresa) {
     notFound();
   }
+  const sessao = await auth();
+  if (!sessao?.user?.id) redirect("/entrar");
+  const pessoa = await pessoaApi(sessao.user.id);
+  if (!podeEditarEmpresa(pessoa, slug)) return <main><p role="alert">Só a conta responsável por esta empresa pode editar o perfil.</p></main>;
 
   return (
     <main>

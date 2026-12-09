@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Cabecalho from "@/components/Cabecalho";
+import AuthProvider from "@/components/AuthProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,10 +11,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR">
-      <body>
+      <body><AuthProvider>
         <Cabecalho />
         <main>{children}</main>
-      </body>
+      </AuthProvider></body>
     </html>
   );
 }

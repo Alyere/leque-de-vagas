@@ -1,10 +1,12 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { apagarVaga, buscarVaga, trocarVaga } from "@/lib/api";
 import { EsquemaDaVaga } from "@/lib/esquemas";
 import type { EstadoDaVaga } from "@/app/vagas/nova/acoes";
+import { usuarioAtual } from "@/lib/usuario";
+import { podeEditarVaga } from "@/lib/permissoes";
 
 export async function editarVaga(
   id: string,
@@ -12,6 +14,7 @@ export async function editarVaga(
   dados: FormData
 ): Promise<EstadoDaVaga> {
   const valores = Object.fromEntries(dados);
+  const pessoa = await usuarioAtual();
   const vaga = await buscarVaga(id);
 
   if (!vaga) {
@@ -20,6 +23,9 @@ export async function editarVaga(
       erros: { geral: "Esta vaga não existe mais." },
       valores: valores as Record<string, string | number | boolean>,
     };
+  }
+  if (!pessoa || !podeEditarVaga(pessoa, vaga)) {
+    return { ok: false, erros: { geral: "Só quem publicou esta vaga pode editar." }, valores: valores as Record<string, string | number | boolean> };
   }
 
   const analise = EsquemaDaVaga.safeParse({
@@ -52,7 +58,7 @@ export async function editarVaga(
     };
   }
 
-  revalidateTag("vagas", "max");
+  updateTag("vagas");
   revalidatePath("/vagas");
   revalidatePath(`/vagas/${vaga.id}`);
   redirect(`/vagas/${vaga.id}`);
@@ -62,6 +68,8 @@ export async function apagar(
   id: string,
   estadoAnterior: EstadoDaVaga
 ): Promise<EstadoDaVaga> {
+  void estadoAnterior;
+  const pessoa = await usuarioAtual();
   const vaga = await buscarVaga(id);
   if (!vaga) {
     return {
@@ -69,6 +77,9 @@ export async function apagar(
       erros: { geral: "Esta vaga não existe mais." },
       valores: {},
     };
+  }
+  if (!pessoa || !podeEditarVaga(pessoa, vaga)) {
+    return { ok: false, erros: { geral: "Só quem publicou esta vaga pode apagar." }, valores: {} };
   }
 
   const gravou = await apagarVaga(vaga.id);
@@ -80,7 +91,7 @@ export async function apagar(
     };
   }
 
-  revalidateTag("vagas", "max");
+  updateTag("vagas");
   revalidatePath("/vagas");
   redirect("/vagas");
 }

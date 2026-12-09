@@ -1,6 +1,10 @@
 "use server";
 
 import { EsquemaDaCandidatura } from "@/lib/esquemas";
+import { auth } from "@/auth";
+import { podeCandidatar } from "@/lib/permissoes";
+import { pessoaApi, vagaDaEquipe, gravarApi } from "@/lib/api";
+import { updateTag } from "next/cache";
 
 export type ValoresDaCandidatura = {
   nome: string;
@@ -20,11 +24,11 @@ export async function enviarCandidatura(
   dados: FormData,
 ): Promise<EstadoDaCandidatura> {
   const valores: ValoresDaCandidatura = {
-    nome: String(dados.get("nome") ?? ""),
-    email: String(dados.get("email") ?? ""),
+    nome: "",
+    email: "",
     habilidades: String(dados.get("habilidades") ?? ""),
   };
-  const analise = EsquemaDaCandidatura.safeParse(valores);
+  const analise = EsquemaDaCandidatura.shape.habilidades.safeParse(valores.habilidades);
 
   if (!analise.success) {
     const erros = Object.fromEntries(
@@ -33,17 +37,27 @@ export async function enviarCandidatura(
 
     return { ok: false, mensagem: "", erros, valores };
   }
-
-  const tituloDaVaga = String(dados.get("tituloDaVaga") ?? "esta vaga");
+  const sessao = await auth();
+  const pessoa = sessao?.user?.id ? await pessoaApi(sessao.user.id) : null;
+  if (!pessoa) return { ok: false, mensagem: "Entre como candidata para se candidatar.", erros: { geral: "Entre como candidata para se candidatar." }, valores };
+  if (!podeCandidatar(pessoa)) return { ok: false, mensagem: "Somente candidatas podem enviar uma candidatura.", erros: { geral: "Somente candidatas podem enviar uma candidatura." }, valores };
+  const vagaId = String(dados.get("vagaId") ?? "");
+  const vaga = vagaId ? await vagaDaEquipe(vagaId) : null;
+  if (!vaga) return { ok: false, mensagem: "Esta vaga não existe mais.", erros: { geral: "Esta vaga não existe mais." }, valores };
+  const gravou = await gravarApi("POST", `/vagas/${encodeURIComponent(vagaId)}/candidaturas`, {
+    nome: pessoa.nome, email: pessoa.email, habilidades: analise.data, pessoaId: pessoa.id,
+  });
+  if (!gravou.ok) return { ok: false, mensagem: gravou.mensagem, erros: { ...gravou.erros, geral: gravou.mensagem }, valores };
+  updateTag("candidaturas");
 
   return {
     ok: true,
-    mensagem: `${analise.data.nome}, guardamos a sua candidatura para ${tituloDaVaga} com ${analise.data.habilidades.length} habilidade(s).`,
+    mensagem: `Candidatura enviada para ${vaga.titulo}.`,
     erros: {},
     valores: {
-      nome: analise.data.nome,
-      email: analise.data.email,
-      habilidades: analise.data.habilidades.join("\n"),
+      nome: pessoa.nome,
+      email: pessoa.email,
+      habilidades: analise.data.join("\n"),
     },
   };
 }

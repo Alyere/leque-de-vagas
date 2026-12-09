@@ -3,13 +3,12 @@
 import { useActionState } from "react";
 import BotaoDeEnviar from "@/components/BotaoDeEnviar";
 import type { EstadoDaVaga } from "@/app/vagas/nova/acoes";
-import type { Empresa, Vaga } from "@/lib/tipos";
+import type { Vaga } from "@/lib/tipos";
 
 const INICIAL: EstadoDaVaga = { ok: false, erros: {}, valores: {} };
 
 type Props = {
   acao: (estadoAnterior: EstadoDaVaga, dados: FormData) => Promise<EstadoDaVaga>;
-  empresas?: Empresa[];
   vaga?: Vaga;
   botao?: string;
   enviando?: string;
@@ -17,7 +16,6 @@ type Props = {
 
 export default function FormularioDeVaga({
   acao,
-  empresas = [],
   vaga,
   botao = "Publicar",
   enviando = "Enviando…",
@@ -42,27 +40,6 @@ export default function FormularioDeVaga({
         />
         {estado.erros?.titulo ? <p className="vaga-erro">{estado.erros.titulo}</p> : null}
       </div>
-
-      {!vaga && empresas.length > 0 && (
-        <div className="vaga-field">
-          <label htmlFor="empresaSlug">Empresa</label>
-          <select
-            id="empresaSlug"
-            name="empresaSlug"
-            defaultValue={String(valores.empresaSlug ?? "")}
-          >
-            <option value="">Selecione uma empresa</option>
-            {empresas.map((empresa) => (
-              <option key={empresa.slug} value={empresa.slug}>
-                {empresa.nome}
-              </option>
-            ))}
-          </select>
-          {estado.erros?.empresaSlug ? (
-            <p className="vaga-erro">{estado.erros.empresaSlug}</p>
-          ) : null}
-        </div>
-      )}
 
       <div className="vaga-field">
         <label htmlFor="area">Área</label>
@@ -128,7 +105,7 @@ export default function FormularioDeVaga({
       </div>
 
       {estado.erros?.geral ? <p className="vaga-erro">{estado.erros.geral}</p> : null}
-      <BotaoDeEnviar>{botao}</BotaoDeEnviar>
+      <BotaoDeEnviar pendingText={enviando}>{botao}</BotaoDeEnviar>
     </form>
   );
 }

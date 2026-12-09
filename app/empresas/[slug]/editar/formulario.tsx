@@ -22,12 +22,10 @@ export default function FormularioEditarEmpresa({
       site: empresa.site,
     },
   };
-  const [estado, acaoDoForm] = useActionState(salvarEmpresa, estadoInicial);
+  const [estado, acaoDoForm] = useActionState(salvarEmpresa.bind(null, empresa.slug), estadoInicial);
 
   return (
     <form action={acaoDoForm} className="vaga-form" noValidate>
-      <input type="hidden" name="slug" defaultValue={empresa.slug} />
-
       <div className="vaga-field">
         <label htmlFor="nome">Nome</label>
         <input

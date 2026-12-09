@@ -1,4 +1,4 @@
-import { listarVagas } from "@/lib/api";
+import { numerosDaEquipe } from "@/lib/api";
 
 // Se o seu sistema já tem outro nome para o rosa principal
 // (ex.: --accent, --pink), troque só aqui.
@@ -7,9 +7,9 @@ const ROSA_SUAVE = `color-mix(in srgb, ${ROSA} 14%, var(--surface))`;
 const ROSA_BORDA = `color-mix(in srgb, ${ROSA} 30%, var(--border))`;
 
 export default async function NumerosDoCatalogo() {
-  const vagas = await listarVagas();
-  const total = vagas.length;
-  const iniciantes = vagas.filter((vaga) => vaga.aceitaIniciante).length;
+  const numeros = await numerosDaEquipe();
+  const total = numeros.total;
+  const iniciantes = numeros.aceitamIniciante;
   const percentual = total > 0 ? Math.round((iniciantes / total) * 100) : 0;
 
   if (total === 0) {

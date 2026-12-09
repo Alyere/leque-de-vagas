@@ -4,6 +4,10 @@ import { buscarVaga } from "@/lib/api";
 import FormularioDeVaga from "@/components/FormularioDeVaga";
 import BotaoDeApagar from "@/components/BotaoDeApagar";
 import { apagar, editarVaga } from "./acoes";
+import { auth } from "@/auth";
+import { redirect } from "next/navigation";
+import { pessoaApi } from "@/lib/api";
+import { podeEditarVaga } from "@/lib/permissoes";
 
 export const metadata: Metadata = {
   title: "Editar vaga · Leque de Vagas",
@@ -18,6 +22,10 @@ export default async function EditarVaga({ params }: Props) {
   const vaga = await buscarVaga(id);
 
   if (!vaga) notFound();
+  const sessao = await auth();
+  if (!sessao?.user?.id) redirect("/entrar");
+  const pessoa = await pessoaApi(sessao.user.id);
+  if (!podeEditarVaga(pessoa, vaga)) return <main><p role="alert">Só quem publicou esta vaga pode editar.</p></main>;
 
   return (
     <>
