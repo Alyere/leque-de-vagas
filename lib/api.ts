@@ -20,6 +20,13 @@ export type Vaga = {
   arquivada?: boolean;
 };
 
+export type Empresa = {
+  slug: string;
+  nome: string;
+  sobre: string;
+  site: string;
+};
+
 export type Papel = "candidata" | "empresa";
 
 export type Pessoa = {
@@ -30,7 +37,6 @@ export type Pessoa = {
   empresaSlug: string | null;
 };
 
-// Dados necessários para cadastrar ou editar uma vaga
 export type NovaVaga = {
   titulo: string;
   empresaSlug: string;
@@ -42,7 +48,6 @@ export type NovaVaga = {
   autorId?: string | null;
 };
 
-// Dados necessários para enviar uma candidatura
 export type NovaCandidatura = {
   nome: string;
   email: string;
@@ -50,7 +55,6 @@ export type NovaCandidatura = {
   pessoaId: string;
 };
 
-// Resposta da API ao enviar uma candidatura
 export type Candidatura = {
   id: string;
   vagaId: string;
@@ -61,7 +65,6 @@ export type Candidatura = {
   enviadaEm: string;
 };
 
-// Resultado das operações de gravação
 export type Gravou<T> =
   | { ok: true; dado: T }
   | {
@@ -135,10 +138,57 @@ export async function listarVagas(): Promise<Vaga[]> {
 export async function buscarVaga(
   id: string
 ): Promise<Vaga | undefined> {
-  return ler<Vaga>(
-    `/vagas/${encodeURIComponent(id)}`,
-    "vagas"
+  return ler<Vaga>(`/vagas/${encodeURIComponent(id)}`, "vagas");
+}
+
+// Consultar todas as empresas
+export async function listarEmpresas(): Promise<Empresa[]> {
+  return (await ler<Empresa[]>("/empresas", "empresas")) ?? [];
+}
+
+// Consultar uma empresa pelo slug
+export async function buscarEmpresa(
+  slug: string
+): Promise<Empresa | undefined> {
+  return ler<Empresa>(
+    `/empresas/${encodeURIComponent(slug)}`,
+    "empresas"
   );
+}
+
+// Cadastrar uma empresa
+export async function cadastrarEmpresa(
+  dados: Empresa
+): Promise<Gravou<Empresa>> {
+  const resultado = await gravar<Empresa>("POST", "/empresas", dados);
+
+  if (resultado.ok) {
+    updateTag("empresas");
+  }
+
+  return resultado;
+}
+
+// Editar o perfil de uma empresa
+export async function guardarEmpresa(
+  dados: Empresa
+): Promise<Gravou<Empresa>> {
+  const resultado = await gravar<Empresa>(
+    "PUT",
+    `/empresas/${encodeURIComponent(dados.slug)}`,
+    {
+      nome: dados.nome,
+      sobre: dados.sobre,
+      site: dados.site,
+    }
+  );
+
+  if (resultado.ok) {
+    updateTag("empresas");
+    updateTag("vagas");
+  }
+
+  return resultado;
 }
 
 // Consultar uma pessoa pelo ID, sem utilizar cache
@@ -240,6 +290,18 @@ export async function candidatarVaga(
   }
 
   return resultado;
+}
+
+// Consultar candidaturas recebidas em uma vaga
+export async function listarCandidaturas(
+  vagaId: string
+): Promise<Candidatura[]> {
+  return (
+    (await ler<Candidatura[]>(
+      `/vagas/${encodeURIComponent(vagaId)}/candidaturas`,
+      "candidaturas"
+    )) ?? []
+  );
 }
 
 // Conferir login pela API

@@ -2,7 +2,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { criarSessao } from "@/lib/session";
+import { criarSessao, encerrarSessao } from "@/lib/session";
 import { conferirLogin } from "@/lib/api";
 
 export type ResultadoLogin = {
@@ -31,7 +31,6 @@ export async function fazerLogin(
 
     redirect(pessoa.papel === "empresa" ? "/empresas" : "/vagas");
   } catch (erro) {
-    // O redirect do Next.js não deve ser tratado como falha de login.
     if (
       erro &&
       typeof erro === "object" &&
@@ -46,4 +45,9 @@ export async function fazerLogin(
       erro: "Não foi possível realizar o login. Tente novamente.",
     };
   }
+}
+
+export async function fazerLogout() {
+  await encerrarSessao();
+  redirect("/login");
 }
