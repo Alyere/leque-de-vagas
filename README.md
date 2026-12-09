@@ -1,76 +1,106 @@
-# 🚀 Leque de Vagas
+# Leque de Vagas
 
-Plataforma de vagas em tecnologia voltada para profissionais em transição de carreira.
+Plataforma para encontrar e publicar oportunidades de entrada em tecnologia. Candidatas podem buscar vagas, filtrar por área e por experiência inicial e acompanhar suas candidaturas. Empresas podem manter seus perfis e gerenciar as próprias vagas.
 
-Projeto desenvolvido para a disciplina **Tecnologias para Frontend Avançado - 2026.2**.
+## Funcionalidades
 
----
+- Busca de vagas por texto e filtros de área e iniciante, compartilháveis pela URL.
+- Páginas de detalhes das vagas e perfis das empresas.
+- Cadastro e login com Auth.js.
+- Candidaturas vinculadas à conta da candidata, sem pedir nome e e-mail novamente.
+- Painel de candidatas para acompanhar candidaturas e desistir delas.
+- Painel de empresas para publicar, editar, arquivar, restaurar e apagar vagas.
+- Edição de perfil de empresa e validação das permissões no servidor.
+- Indicadores do catálogo carregados da API.
 
-## 👥 Equipe
+## Tecnologias
+
+- Next.js 16 com App Router
+- React 19 e TypeScript
+- Auth.js com Credentials Provider e sessão JWT
+- Zod para validação de formulários
+- Tailwind CSS
+- API do Leque de Vagas para vagas, empresas, pessoas e candidaturas
+
+## Equipe
 
 - Alyere Targino
 - Linda Maria Santos Melo
 - Maria Gabriele Araújo Gonçalves
 - Gabriel Gonçalves Menezes Amorim
 
----
+## Executar localmente
 
-## 🛠️ Tecnologias & Ferramentas
+Requisitos: Node.js e npm compatíveis com a versão do Next.js usada neste projeto.
 
-- [Next.js](https://nextjs.org/) (App Router)
-- [React](https://react.dev/)
-- [Tailwind CSS](https://tailwindcss.com/)
-- [TypeScript](https://www.typescriptlang.org/)
-- [Vercel](https://vercel.com/) (Deploy Contínuo)
-
----
-
-## ⏱️ Atualização do catálogo
-
-Uma vaga nova leva, no pior caso, até 60 segundos para aparecer no site publicado, porque a listagem é revalidada de forma automática nesse intervalo.
-
-## 💻 Como Rodar o Projeto Localmente
-
-### 1️⃣ Clonagem e Configuração Inicial (Apenas no primeiro uso)
-
-Abra o terminal na pasta onde costuma salvar seus projetos e execute:
-
-```bash
-# 1. Baixe o repositório para o seu computador
-git clone [https://github.com/Alyere/leque-de-vagas.git](https://github.com/Alyere/leque-de-vagas.git)
-
-# 2. Acesse o diretório do projeto
+```powershell
+git clone https://github.com/Alyere/leque-de-vagas.git
 cd leque-de-vagas
-
-# 3. Instale todas as dependências e pacotes necessários
-npm install
+npm ci
+Copy-Item .env.example .env.local
 ```
 
-### Rodar na sua máquina
+Gere um segredo local para o Auth.js:
 
-Crie `.env.local` na raiz e configure `AUTH_SECRET` com um valor aleatório. Gere-o com:
-
-```bash
+```powershell
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+Copie o valor gerado para `AUTH_SECRET` no arquivo `.env.local` e inicie o projeto:
+
+```powershell
 npm run dev
 ```
 
-O projeto usa a gaveta `leque-de-vagas` da API do curso. As contas de demonstração e suas credenciais estão no manual da API do projeto. A rota `/cadastro` cria somente contas de candidata.
+Abra `http://localhost:3000`. O `.env.local` é ignorado pelo Git. Nunca publique seu conteúdo.
 
-## Regras e decisões técnicas
+## Comandos úteis
 
-- **Frente 1 — vagas:** o formulário de publicação não recebe empresa nem dona. A Server Action busca a pessoa autenticada e grava a vaga com o `empresaSlug` e `autorId` da API. Editar, arquivar, desarquivar e apagar conferem a autoria no servidor; o id da edição é preso com `.bind`.
-- **Frente 2 — empresas:** o slug é conferido contra o `empresaSlug` da pessoa autenticada antes de salvar. A validação local com Zod dá retorno rápido, e a API valida novamente os limites definitivos. Ao salvar, atualizamos as etiquetas de empresas e vagas porque a API também reflete o nome da empresa nos cards.
-- **Frente 3 — pessoas:** Auth.js usa sessão JWT e Credentials Provider. A API confere a senha; o site não armazena senha nem hash. Cadastro envia apenas nome, e-mail e senha, deixando a API criar uma candidata. Nome e e-mail da candidatura vêm do perfil carregado no servidor. A desistência confere que a candidatura pertence à pessoa da sessão.
-- **Frente 4 — busca:** área, texto e aceite de iniciantes ficam na URL para que o filtro sobreviva a uma nova aba. Os números vêm de `GET /numeros` e compartilham a etiqueta `vagas`, invalidada após alterações.
+```bash
+npm run dev    # servidor local
+npm run lint   # análise estática do código
+npm run build  # build de produção
+npm start      # inicia o build de produção
+```
 
-As funções de autorização reutilizadas ficam em `lib/permissoes.ts`; as Server Actions repetem a conferência usando a pessoa lida da API para que esconder um botão não seja a única proteção.
+## Dados e API
 
-## O que quebrou no caminho
+Os dados compartilhados vêm da API do curso. O endereço e o identificador da equipe ficam centralizados em `lib/api.ts`; neste projeto, a equipe usa o identificador `leque-de-vagas`. A aplicação chama a API a partir do servidor e revalida os dados após alterações.
 
-- O estado anterior guardava criação, edição, arquivamento e exclusão em arrays e mapas em memória. Isso se perdia entre instâncias do servidor e não correspondia ao backend compartilhado. As operações agora usam a API da equipe, com as respostas e erros dela.
-- O cadastro de candidatura aceitava nome e e-mail digitados no formulário e apenas mostrava uma confirmação local. Agora a ação deriva a identidade da sessão e cria a candidatura na API.
+Consulte o [manual da API do projeto](https://aulas.umlequedetecnologia.com.br/material/introducao-nextjs/projeto/api.html) para ver os endpoints e as contas de demonstração. As credenciais de demonstração não são repetidas neste README.
 
-## O que falta combinar pela equipe
+## Autenticação e permissões
 
-Atualizar o link do deploy e registrar qual integrante carrega cada frente. Esses dados não constavam no README fornecido e não foram presumidos.
+O login é validado pela API. O site mantém a sessão com Auth.js e não armazena senhas. As regras reutilizáveis estão em `lib/permissoes.ts`; cada Server Action confirma a pessoa autenticada e sua permissão antes de gravar dados. A interface também esconde ações que não se aplicam ao perfil atual.
+
+## Estrutura das rotas
+
+| Rota | Uso |
+| --- | --- |
+| `/vagas` | Mural, busca, filtros e indicadores |
+| `/vagas/[id]` | Detalhes e candidatura |
+| `/vagas/nova` | Publicação por conta de empresa |
+| `/vagas/[id]/editar` | Edição e remoção pela pessoa autora |
+| `/empresas` | Diretório de empresas |
+| `/empresas/[slug]` | Perfil e vagas da empresa |
+| `/empresas/[slug]/editar` | Edição do perfil da própria empresa |
+| `/cadastro` | Criação de conta de candidata |
+| `/entrar` | Login |
+| `/painel` | Vagas da empresa ou candidaturas da pessoa |
+
+## Deploy
+
+Configure `AUTH_SECRET` nas variáveis de ambiente do ambiente de produção. Use um valor diferente do segredo local e mantenha-o fora do repositório. Depois do deploy, a equipe pode acrescentar aqui o endereço público do site.
+
+## Decisões técnicas
+
+- A API compartilhada é a fonte de dados do projeto; gravações em memória não persistem entre instâncias.
+- A empresa e a autoria de uma vaga vêm da conta autenticada, nunca de campos enviados pelo formulário.
+- A API e as Server Actions validam os dados. A validação no navegador melhora a experiência, mas não substitui as verificações no servidor.
+- Os filtros ficam nos parâmetros da URL para que uma busca possa ser copiada e reaberta.
+- Os indicadores são obtidos pelo endpoint de números, em vez de calcular totais a partir de uma lista parcial no navegador.
+
+## Melhorias futuras
+
+- Registrar no README a divisão de responsabilidades entre as quatro frentes.
+- Acrescentar o link do deploy quando a equipe confirmar a URL pública.
