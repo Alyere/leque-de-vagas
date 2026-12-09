@@ -1,8 +1,9 @@
+
 "use server";
 
-import { guardarVaga, listarEmpresas } from "@/lib/api";
+import { cadastrarVaga } from "@/lib/api";
+import { exigirEmpresa } from "@/lib/permissoes";
 import { EsquemaDaVaga } from "@/lib/esquemas";
-import type { Vaga } from "@/lib/tipos";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -16,15 +17,22 @@ export async function criarVaga(
   estadoAnterior: EstadoDaVaga,
   dados: FormData,
 ): Promise<EstadoDaVaga> {
-  let vagaId: string;
+  const valores = Object.fromEntries(dados);
 
   try {
-    const valores = Object.fromEntries(dados);
-    const analise = EsquemaDaVaga.safeParse(valores);
+    const empresa = await exigirEmpresa();
+
+    const analise = EsquemaDaVaga.safeParse({
+      ...valores,
+      empresaSlug: empresa.empresaSlug,
+    });
 
     if (!analise.success) {
       const erros = Object.fromEntries(
-        analise.error.issues.map((erro) => [String(erro.path[0]), erro.message]),
+        analise.error.issues.map((erro) => [
+          String(erro.path[0]),
+          erro.message,
+        ]),
       ) as Record<string, string>;
 
       return {
@@ -34,42 +42,35 @@ export async function criarVaga(
       };
     }
 
-    const empresas = await listarEmpresas();
-    const empresa = empresas.find(({ slug }) => slug === analise.data.empresaSlug);
+    const resultado = await cadastrarVaga({
+      ...analise.data,
+      empresaSlug: empresa.empresaSlug!,
+      autorId: empresa.id,
+    });
 
-    if (!empresa) {
+    if (!resultado.ok) {
       return {
         ok: false,
-        erros: { empresaSlug: "Selecione uma empresa existente." },
+        erros: { ...resultado.erros, geral: resultado.mensagem },
         valores: valores as Record<string, string | number | boolean>,
       };
     }
 
-    const vaga: Vaga = {
-      id: crypto.randomUUID(),
-      titulo: analise.data.titulo,
-      empresa: empresa.nome,
-      empresaSlug: analise.data.empresaSlug,
-      area: analise.data.area,
-      senioridade: analise.data.senioridade,
-      local: analise.data.local,
-      aceitaIniciante: analise.data.aceitaIniciante,
-      descricao: analise.data.descricao,
-    };
-    vagaId = vaga.id;
-    console.log(`[acao] vaga criada: ${vaga.titulo} (${vaga.id})`);
-    guardarVaga(vaga);
     revalidatePath("/vagas");
+    revalidatePath("/empresas/painel");
+
+    redirect(`/vagas/${resultado.dado.id}`);
   } catch (erro) {
+    if (erro instanceof Error && erro.message === "NEXT_REDIRECT") {
+      throw erro;
+    }
+
     console.error("[acao] erro ao criar vaga:", erro);
 
     return {
       ok: false,
       erros: { geral: "Não foi possível criar a vaga. Tente novamente." },
-      valores: Object.fromEntries(dados) as Record<string, string | number | boolean>,
+      valores: valores as Record<string, string | number | boolean>,
     };
   }
-
-  redirect(`/vagas/${vagaId}`);
 }
-

@@ -1,3 +1,4 @@
+
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buscarVaga, listarVagas } from "@/lib/api";
@@ -5,8 +6,13 @@ import DescricaoDaVaga from "@/components/DescricaoDaVaga";
 import BotaoCopiarLink from "@/components/BotaoCopiarLink";
 import FormularioDeCandidatura from "@/components/FormularioDeCandidatura";
 
+type PageProps = {
+  params: Promise<{ id: string }>;
+};
+
 export async function generateStaticParams() {
   const vagas = await listarVagas();
+
   return vagas.map((vaga) => ({
     id: vaga.id,
   }));
@@ -16,7 +22,9 @@ export async function generateMetadata({ params }: PageProps) {
   const { id } = await params;
   const vaga = await buscarVaga(id);
 
-  if (!vaga) return { title: "Vaga não encontrada · Leque de Vagas" };
+  if (!vaga) {
+    return { title: "Vaga não encontrada · Leque de Vagas" };
+  }
 
   return {
     title: `${vaga.titulo} · ${vaga.empresa}`,
@@ -24,15 +32,11 @@ export async function generateMetadata({ params }: PageProps) {
   };
 }
 
-type PageProps = {
-  params: Promise<{ id: string }>;
-};
-
 export default async function DetalhesVagaPage({ params }: PageProps) {
   const { id } = await params;
   const vaga = await buscarVaga(id);
 
-  if (!vaga) {
+  if (!vaga || vaga.arquivada) {
     notFound();
   }
 
@@ -77,6 +81,7 @@ export default async function DetalhesVagaPage({ params }: PageProps) {
             >
               {vaga.area}
             </span>
+
             <span
               style={{
                 fontSize: "0.85rem",
@@ -89,6 +94,7 @@ export default async function DetalhesVagaPage({ params }: PageProps) {
             >
               {vaga.senioridade}
             </span>
+
             {vaga.aceitaIniciante && (
               <span
                 style={{
@@ -130,6 +136,7 @@ export default async function DetalhesVagaPage({ params }: PageProps) {
             <span>·</span>
             <span>{vaga.local}</span>
             <span>·</span>
+
             <Link
               href={`/empresas/${vaga.empresaSlug}`}
               style={{ color: "var(--pink-light)", fontWeight: 600 }}
@@ -143,6 +150,7 @@ export default async function DetalhesVagaPage({ params }: PageProps) {
           <h2 style={{ marginBottom: "16px", color: "#fff" }}>
             Descrição da vaga
           </h2>
+
           <DescricaoDaVaga texto={vaga.descricao} />
         </section>
 

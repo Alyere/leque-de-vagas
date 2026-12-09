@@ -7,7 +7,7 @@ const ROSA_SUAVE = `color-mix(in srgb, ${ROSA} 14%, var(--surface))`;
 const ROSA_BORDA = `color-mix(in srgb, ${ROSA} 30%, var(--border))`;
 
 export default async function NumerosDoCatalogo() {
-  const vagas = await listarVagas();
+  const vagas = (await listarVagas()).filter((vaga) => !vaga.arquivada);
   const total = vagas.length;
   const iniciantes = vagas.filter((vaga) => vaga.aceitaIniciante).length;
   const percentual = total > 0 ? Math.round((iniciantes / total) * 100) : 0;

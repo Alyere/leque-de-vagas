@@ -1,3 +1,4 @@
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listarEmpresas } from "@/lib/api";
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
 
 export default async function ListagemEmpresas() {
   const empresas = await listarEmpresas();
+
   return (
     <main>
       <h1>Empresas</h1>

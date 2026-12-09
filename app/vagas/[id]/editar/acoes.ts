@@ -1,10 +1,16 @@
+
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { apagarVaga, buscarVaga, trocarVaga } from "@/lib/api";
+import {
+  buscarVaga,
+  editarVaga as atualizarVaga,
+  arquivarVaga,
+} from "@/lib/api";
 import { EsquemaDaVaga } from "@/lib/esquemas";
 import type { EstadoDaVaga } from "@/app/vagas/nova/acoes";
+import { exigirEmpresa } from "@/lib/permissoes";
 
 export async function editarVaga(
   id: string,
@@ -12,12 +18,13 @@ export async function editarVaga(
   dados: FormData
 ): Promise<EstadoDaVaga> {
   const valores = Object.fromEntries(dados);
+  const empresa = await exigirEmpresa();
   const vaga = await buscarVaga(id);
 
-  if (!vaga) {
+  if (!vaga || vaga.empresaSlug !== empresa.empresaSlug) {
     return {
       ok: false,
-      erros: { geral: "Esta vaga não existe mais." },
+      erros: { geral: "Esta vaga não existe ou não pertence à sua empresa." },
       valores: valores as Record<string, string | number | boolean>,
     };
   }
@@ -39,7 +46,7 @@ export async function editarVaga(
     };
   }
 
-  const gravou = await trocarVaga(vaga.id, {
+  const gravou = await atualizarVaga(vaga.id, {
     ...analise.data,
     empresaSlug: vaga.empresaSlug,
   });
@@ -52,9 +59,10 @@ export async function editarVaga(
     };
   }
 
-  revalidateTag("vagas", "max");
   revalidatePath("/vagas");
+  revalidatePath("/empresas/painel");
   revalidatePath(`/vagas/${vaga.id}`);
+
   redirect(`/vagas/${vaga.id}`);
 }
 
@@ -62,16 +70,21 @@ export async function apagar(
   id: string,
   estadoAnterior: EstadoDaVaga
 ): Promise<EstadoDaVaga> {
+  void estadoAnterior;
+
+  const empresa = await exigirEmpresa();
   const vaga = await buscarVaga(id);
-  if (!vaga) {
+
+  if (!vaga || vaga.empresaSlug !== empresa.empresaSlug) {
     return {
       ok: false,
-      erros: { geral: "Esta vaga não existe mais." },
+      erros: { geral: "Esta vaga não existe ou não pertence à sua empresa." },
       valores: {},
     };
   }
 
-  const gravou = await apagarVaga(vaga.id);
+  const gravou = await arquivarVaga(vaga.id);
+
   if (!gravou.ok) {
     return {
       ok: false,
@@ -80,7 +93,8 @@ export async function apagar(
     };
   }
 
-  revalidateTag("vagas", "max");
   revalidatePath("/vagas");
+  revalidatePath("/empresas/painel");
+
   redirect("/vagas");
 }

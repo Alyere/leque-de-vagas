@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Vaga } from "@/lib/tipos";
+import type { Vaga } from "@/lib/api";
 import BotaoDeEnviar from "@/components/BotaoDeEnviar";
 import { arquivar } from "@/app/vagas/acoes";
 

@@ -1,163 +1,324 @@
-import type { Vaga, Empresa } from "@/lib/tipos";
 
-const API_URL =
-  "https://raw.githubusercontent.com/Gabriel-Amorim-dev/leque-de-vagas/main/dados";
+import { updateTag } from "next/cache";
 
-const GITHUB_API =
-  "https://api.github.com/repos/Gabriel-Amorim-dev/leque-de-vagas";
+const API =
+  "https://aulas.umlequedetecnologia.com.br/api/leque-de-vagas/equipe/leque-de-vagas";
 
-const criadas: Vaga[] = [];
-const editadas = new Map<string, Vaga>();
-const apagadas = new Set<string>();
-const arquivadas = new Set<string>();
-const empresasEditadas = new Map<string, Empresa>();
-
-const CACHE = {
-  next: {
-    revalidate: 60,
-    tags: ["vagas"],
-  },
+// Tipos compartilhados
+export type Vaga = {
+  id: string;
+  titulo: string;
+  empresa: string;
+  empresaSlug: string;
+  area: string;
+  senioridade: string;
+  local: string;
+  aceitaIniciante: boolean;
+  descricao: string;
+  autorId?: string | null;
+  publicadaEm?: string;
+  arquivada?: boolean;
 };
 
-export async function buscarVagasPublicadas(): Promise<Vaga[]> {
-  const resposta = await fetch(`${API_URL}/vagas.json`, CACHE);
+export type Empresa = {
+  slug: string;
+  nome: string;
+  sobre: string;
+  site: string;
+};
 
-  if (!resposta.ok) {
-    throw new Error(`Erro ao listar vagas ${resposta.status}`);
-  }
+export type Papel = "candidata" | "empresa";
 
-  const dados = await resposta.json();
-  return Array.isArray(dados) ? dados : dados.vagas;
-}
+export type Pessoa = {
+  id: string;
+  nome: string;
+  email: string;
+  papel: Papel;
+  empresaSlug: string | null;
+};
 
-export async function listarVagas(): Promise<Vaga[]> {
-  const buscadas = await buscarVagasPublicadas();
+export type NovaVaga = {
+  titulo: string;
+  empresaSlug: string;
+  area: string;
+  senioridade: string;
+  local: string;
+  aceitaIniciante: boolean;
+  descricao: string;
+  autorId?: string | null;
+};
 
-  return [...criadas, ...buscadas]
-    .filter((vaga) => !apagadas.has(vaga.id) && !arquivadas.has(vaga.id))
-    .map((vaga) => editadas.get(vaga.id) ?? vaga);
-}
+export type NovaCandidatura = {
+  nome: string;
+  email: string;
+  habilidades: string[];
+  pessoaId: string;
+};
 
-export async function listarVagasArquivadas(): Promise<Vaga[]> {
-  const buscadas = await buscarVagasPublicadas();
+export type Candidatura = {
+  id: string;
+  vagaId: string;
+  pessoaId: string;
+  nome: string;
+  email: string;
+  habilidades: string[];
+  enviadaEm: string;
+};
 
-  return [...criadas, ...buscadas]
-    .filter((vaga) => !apagadas.has(vaga.id) && arquivadas.has(vaga.id))
-    .map((vaga) => editadas.get(vaga.id) ?? vaga);
-}
+export type Gravou<T> =
+  | { ok: true; dado: T }
+  | {
+      ok: false;
+      status: number;
+      erros: Record<string, string>;
+      mensagem: string;
+    };
 
-export function arquivarVaga(id: string): void {
-  arquivadas.add(id);
-}
-
-export function desarquivarVaga(id: string): void {
-  arquivadas.delete(id);
-}
-
-export function guardarVaga(vaga: Vaga) {
-  criadas.unshift(vaga);
-}
-
-export async function trocarVaga(
-  id: string,
-  dados: Omit<Vaga, "id" | "empresa">
-): Promise<
-  | { ok: true; dado: Vaga }
-  | { ok: false; erros: Record<string, string>; mensagem: string }
-> {
-  const atual = await buscarVaga(id);
-  if (!atual) {
-    return { ok: false, erros: {}, mensagem: "Esta vaga não existe mais." };
-  }
-
-  const atualizada: Vaga = {
-    ...atual,
-    ...dados,
-  };
-
-  editadas.set(id, atualizada);
-  return { ok: true, dado: atualizada };
-}
-
-export async function apagarVaga(
-  id: string
-): Promise<
-  | { ok: true; dado: null }
-  | { ok: false; erros: Record<string, string>; mensagem: string }
-> {
-  apagadas.add(id);
-  arquivadas.delete(id);
-  editadas.delete(id);
-  return { ok: true, dado: null };
-}
-
-export async function buscarVaga(id: string): Promise<Vaga | undefined> {
-  const vagas = await listarVagas();
-  return vagas.find((vaga) => vaga.id === id);
-}
-
-export async function listarEmpresas(): Promise<Empresa[]> {
-  const resposta = await fetch(`${API_URL}/empresas.json`, {
+// Consultar dados (GET)
+async function ler<T>(
+  caminho: string,
+  etiqueta: string
+): Promise<T | undefined> {
+  const resposta = await fetch(`${API}${caminho}`, {
     next: {
-      revalidate: 3600,
-      tags: ["empresas"],
+      revalidate: 60,
+      tags: [etiqueta],
     },
   });
 
+  if (resposta.status === 404) return undefined;
+
   if (!resposta.ok) {
-    throw new Error(`Erro ao listar empresas ${resposta.status}`);
+    throw new Error(`GET ${caminho} respondeu ${resposta.status}`);
   }
 
-  const dados = await resposta.json();
-  const arrayEmpresas = Array.isArray(dados) ? dados : dados.empresas;
+  return resposta.json();
+}
 
-  if (!Array.isArray(arrayEmpresas)) {
-    throw new Error(
-      "Formato inválido de empresas.json: esperado um array de empresas."
-    );
+// Enviar dados (POST, PUT, PATCH e DELETE)
+async function gravar<T>(
+  metodo: string,
+  caminho: string,
+  corpo?: unknown
+): Promise<Gravou<T>> {
+  const resposta = await fetch(`${API}${caminho}`, {
+    method: metodo,
+    headers: { "Content-Type": "application/json" },
+    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+  });
+
+  if (resposta.status >= 500) {
+    throw new Error(`${metodo} ${caminho} respondeu ${resposta.status}`);
   }
 
-  return arrayEmpresas.map(
-    (empresa: Empresa) => empresasEditadas.get(empresa.slug) ?? empresa
-  );
+  if (resposta.status === 204) {
+    return { ok: true, dado: null as T };
+  }
+
+  const lido = await resposta.json();
+
+  if (resposta.ok) {
+    return { ok: true, dado: lido };
+  }
+
+  return {
+    ok: false,
+    status: resposta.status,
+    erros: lido.campos ?? {},
+    mensagem: lido.erro,
+  };
 }
 
-export function guardarEmpresa(empresa: Empresa): void {
-  empresasEditadas.set(empresa.slug, empresa);
+// Consultar todas as vagas, inclusive as arquivadas
+export async function listarVagas(): Promise<Vaga[]> {
+  return (await ler<Vaga[]>("/vagas?arquivada=todas", "vagas")) ?? [];
 }
 
+// Consultar uma vaga pelo ID
+export async function buscarVaga(
+  id: string
+): Promise<Vaga | undefined> {
+  return ler<Vaga>(`/vagas/${encodeURIComponent(id)}`, "vagas");
+}
+
+// Consultar todas as empresas
+export async function listarEmpresas(): Promise<Empresa[]> {
+  return (await ler<Empresa[]>("/empresas", "empresas")) ?? [];
+}
+
+// Consultar uma empresa pelo slug
 export async function buscarEmpresa(
   slug: string
 ): Promise<Empresa | undefined> {
-  const empresas = await listarEmpresas();
-  return empresas.find((empresa) => empresa.slug === slug);
+  return ler<Empresa>(
+    `/empresas/${encodeURIComponent(slug)}`,
+    "empresas"
+  );
 }
 
-export async function buscarUltimaAtualizacaoVagas(): Promise<string> {
-  const resposta = await fetch(
-    `${GITHUB_API}/commits?path=dados/vagas.json&per_page=1`,
+// Cadastrar uma empresa
+export async function cadastrarEmpresa(
+  dados: Empresa
+): Promise<Gravou<Empresa>> {
+  const resultado = await gravar<Empresa>("POST", "/empresas", dados);
+
+  if (resultado.ok) {
+    updateTag("empresas");
+  }
+
+  return resultado;
+}
+
+// Editar o perfil de uma empresa
+export async function guardarEmpresa(
+  dados: Empresa
+): Promise<Gravou<Empresa>> {
+  const resultado = await gravar<Empresa>(
+    "PUT",
+    `/empresas/${encodeURIComponent(dados.slug)}`,
     {
-      headers: {
-        Accept: "application/vnd.github+json",
-      },
-      next: {
-        revalidate: 60,
-        tags: ["vagas"],
-      },
+      nome: dados.nome,
+      sobre: dados.sobre,
+      site: dados.site,
     }
   );
 
+  if (resultado.ok) {
+    updateTag("empresas");
+    updateTag("vagas");
+  }
+
+  return resultado;
+}
+
+// Consultar uma pessoa pelo ID, sem utilizar cache
+export async function buscarPessoa(
+  id: string
+): Promise<Pessoa | undefined> {
+  const resposta = await fetch(
+    `${API}/pessoas/${encodeURIComponent(id)}`,
+    { cache: "no-store" }
+  );
+
+  if (resposta.status === 404) return undefined;
+
   if (!resposta.ok) {
-    throw new Error(
-      `Erro ao buscar atualização das vagas: ${resposta.status}`
-    );
+    throw new Error(`GET /pessoas/${id} respondeu ${resposta.status}`);
   }
 
-  const commits = await resposta.json();
+  return resposta.json();
+}
 
-  if (!commits.length) {
-    throw new Error("Nenhum commit encontrado para vagas.json");
+// Cadastrar uma nova vaga
+export async function cadastrarVaga(
+  dados: NovaVaga
+): Promise<Gravou<Vaga>> {
+  const resultado = await gravar<Vaga>("POST", "/vagas", dados);
+
+  if (resultado.ok) {
+    updateTag("vagas");
   }
 
-  return commits[0].commit.committer.date;
+  return resultado;
+}
+
+// Arquivar uma vaga
+export async function arquivarVaga(
+  id: string
+): Promise<Gravou<Vaga>> {
+  const resultado = await gravar<Vaga>(
+    "PATCH",
+    `/vagas/${encodeURIComponent(id)}`,
+    { arquivada: true }
+  );
+
+  if (resultado.ok) {
+    updateTag("vagas");
+  }
+
+  return resultado;
+}
+
+// Desarquivar uma vaga
+export async function desarquivarVaga(
+  id: string
+): Promise<Gravou<Vaga>> {
+  const resultado = await gravar<Vaga>(
+    "PATCH",
+    `/vagas/${encodeURIComponent(id)}`,
+    { arquivada: false }
+  );
+
+  if (resultado.ok) {
+    updateTag("vagas");
+  }
+
+  return resultado;
+}
+
+// Editar uma vaga existente
+export async function editarVaga(
+  id: string,
+  dados: NovaVaga
+): Promise<Gravou<Vaga>> {
+  const resultado = await gravar<Vaga>(
+    "PUT",
+    `/vagas/${encodeURIComponent(id)}`,
+    dados
+  );
+
+  if (resultado.ok) {
+    updateTag("vagas");
+  }
+
+  return resultado;
+}
+
+// Enviar candidatura para uma vaga
+export async function candidatarVaga(
+  vagaId: string,
+  dados: NovaCandidatura
+): Promise<Gravou<Candidatura>> {
+  const resultado = await gravar<Candidatura>(
+    "POST",
+    `/vagas/${encodeURIComponent(vagaId)}/candidaturas`,
+    dados
+  );
+
+  if (resultado.ok) {
+    updateTag("candidaturas");
+  }
+
+  return resultado;
+}
+
+// Consultar candidaturas recebidas em uma vaga
+export async function listarCandidaturas(
+  vagaId: string
+): Promise<Candidatura[]> {
+  return (
+    (await ler<Candidatura[]>(
+      `/vagas/${encodeURIComponent(vagaId)}/candidaturas`,
+      "candidaturas"
+    )) ?? []
+  );
+}
+
+// Conferir login pela API
+export async function conferirLogin(
+  email: string,
+  senha: string
+): Promise<Pessoa | undefined> {
+  const resultado = await gravar<Pessoa>(
+    "POST",
+    "/sessoes",
+    { email, senha }
+  );
+
+  if (!resultado.ok) {
+    if (resultado.status === 401) return undefined;
+    throw new Error(resultado.mensagem || "Erro ao realizar login.");
+  }
+
+  return resultado.dado;
 }

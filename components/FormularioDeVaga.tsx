@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useActionState } from "react";
@@ -40,7 +41,9 @@ export default function FormularioDeVaga({
           defaultValue={String(valores.titulo ?? "")}
           placeholder="Ex.: Product Designer"
         />
-        {estado.erros?.titulo ? <p className="vaga-erro">{estado.erros.titulo}</p> : null}
+        {estado.erros?.titulo ? (
+          <p className="vaga-erro">{estado.erros.titulo}</p>
+        ) : null}
       </div>
 
       {!vaga && empresas.length > 0 && (
@@ -72,7 +75,9 @@ export default function FormularioDeVaga({
           defaultValue={String(valores.area ?? "")}
           placeholder="Ex.: Produto"
         />
-        {estado.erros?.area ? <p className="vaga-erro">{estado.erros.area}</p> : null}
+        {estado.erros?.area ? (
+          <p className="vaga-erro">{estado.erros.area}</p>
+        ) : null}
       </div>
 
       <div className="vaga-field">
@@ -96,7 +101,9 @@ export default function FormularioDeVaga({
           defaultValue={String(valores.local ?? "")}
           placeholder="Ex.: São Paulo, SP"
         />
-        {estado.erros?.local ? <p className="vaga-erro">{estado.erros.local}</p> : null}
+        {estado.erros?.local ? (
+          <p className="vaga-erro">{estado.erros.local}</p>
+        ) : null}
       </div>
 
       <div className="vaga-field checkbox-field">
@@ -127,14 +134,18 @@ export default function FormularioDeVaga({
         ) : null}
       </div>
 
-      {estado.erros?.geral ? <p className="vaga-erro">{estado.erros.geral}</p> : null}
-      <BotaoDeEnviar>{botao}</BotaoDeEnviar>
+      {estado.erros?.geral ? (
+        <p className="vaga-erro">{estado.erros.geral}</p>
+      ) : null}
+
+      <BotaoDeEnviar pendingText={enviando}>{botao}</BotaoDeEnviar>
     </form>
   );
 }
 
 function valoresDa(vaga?: Vaga): Record<string, string | boolean> {
   if (!vaga) return {};
+
   return {
     titulo: vaga.titulo,
     empresaSlug: vaga.empresaSlug,

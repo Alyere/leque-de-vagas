@@ -1,7 +1,12 @@
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { buscarEmpresa, listarVagas, listarEmpresas } from "@/lib/api";
+import {
+  buscarEmpresa,
+  listarEmpresas,
+  listarVagas,
+} from "@/lib/api";
 import AbasDaEmpresa from "@/components/AbasDaEmpresa";
 
 type PageProps = {
@@ -12,19 +17,23 @@ type PageProps = {
 
 export async function generateStaticParams() {
   const empresas = await listarEmpresas();
+
   return empresas.map((empresa) => ({
     slug: empresa.slug,
   }));
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const empresa = await buscarEmpresa(slug);
 
   if (!empresa) {
     return {
       title: "Empresa não encontrada · Leque de Vagas",
-      description: "A empresa que você procura não foi encontrada no Leque de Vagas.",
+      description:
+        "A empresa que você procura não foi encontrada no Leque de Vagas.",
     };
   }
 
@@ -34,12 +43,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function PaginaDaEmpresa({
-  params,
-}: PageProps) {
+export default async function PaginaDaEmpresa({ params }: PageProps) {
   const { slug } = await params;
 
-  const [empresa, todasVagas] = await Promise.all([
+  const [empresa, todasAsVagas] = await Promise.all([
     buscarEmpresa(slug),
     listarVagas(),
   ]);
@@ -48,24 +55,22 @@ export default async function PaginaDaEmpresa({
     notFound();
   }
 
-  const vagasDaEmpresa = todasVagas.filter((vaga) => vaga.empresaSlug === slug);
-
-  if (vagasDaEmpresa.length === 0) {
-    notFound();
-  }
+  const vagasDaEmpresa = todasAsVagas.filter(
+    (vaga) => !vaga.arquivada && vaga.empresaSlug === slug
+  );
 
   return (
     <main>
       <h1>{empresa.nome}</h1>
 
-      <Link href={`/empresas/${empresa.slug}/editar`} className="empresa-editar-link">
+      <Link
+        href={`/empresas/${empresa.slug}/editar`}
+        className="empresa-editar-link"
+      >
         Editar perfil
       </Link>
 
-      <AbasDaEmpresa
-        sobre={empresa.sobre}
-        vagas={vagasDaEmpresa}
-      />
+      <AbasDaEmpresa sobre={empresa.sobre} vagas={vagasDaEmpresa} />
     </main>
   );
 }

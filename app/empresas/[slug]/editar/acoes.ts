@@ -1,7 +1,9 @@
+
 "use server";
 
 import { guardarEmpresa, buscarEmpresa } from "@/lib/api";
 import { EsquemaDaEmpresa } from "@/lib/esquemas";
+import { exigirEmpresa } from "@/lib/permissoes";
 import { revalidatePath } from "next/cache";
 
 export type ValoresDaEmpresa = {
@@ -21,22 +23,46 @@ export async function salvarEmpresa(
   estadoAnterior: EstadoDaEmpresa,
   dados: FormData,
 ): Promise<EstadoDaEmpresa> {
+  void estadoAnterior;
+
   const valores = {
     nome: String(dados.get("nome") ?? ""),
     sobre: String(dados.get("sobre") ?? ""),
     site: String(dados.get("site") ?? ""),
   };
+
   const slug = String(dados.get("slug") ?? "");
 
   try {
+    const pessoa = await exigirEmpresa();
+
+    if (!slug || pessoa.empresaSlug !== slug) {
+      return {
+        ok: false,
+        mensagem: "",
+        erros: {
+          geral: "Você não tem permissão para editar este perfil.",
+        },
+        valores,
+      };
+    }
+
     const analise = EsquemaDaEmpresa.safeParse(valores);
 
     if (!analise.success) {
       const erros = Object.fromEntries(
-        analise.error.issues.map((erro) => [String(erro.path[0]), erro.message]),
+        analise.error.issues.map((erro) => [
+          String(erro.path[0]),
+          erro.message,
+        ]),
       ) as Record<string, string>;
 
-      return { ok: false, mensagem: "", erros, valores };
+      return {
+        ok: false,
+        mensagem: "",
+        erros,
+        valores,
+      };
     }
 
     const empresaAtual = await buscarEmpresa(slug);
@@ -45,20 +71,34 @@ export async function salvarEmpresa(
       return {
         ok: false,
         mensagem: "",
-        erros: { geral: "Não foi possível localizar esta empresa." },
+        erros: {
+          geral: "Não foi possível localizar esta empresa.",
+        },
         valores,
       };
     }
 
-    guardarEmpresa({
+    const resultado = await guardarEmpresa({
       ...empresaAtual,
       ...analise.data,
       slug: empresaAtual.slug,
     });
 
-    // O índice e o perfil são rotas distintas; revalidar só uma deixa a outra desatualizada.
+    if (!resultado.ok) {
+      return {
+        ok: false,
+        mensagem: "",
+        erros: {
+          ...resultado.erros,
+          geral: resultado.mensagem || "Não foi possível atualizar o perfil.",
+        },
+        valores,
+      };
+    }
+
     revalidatePath("/empresas");
     revalidatePath(`/empresas/${empresaAtual.slug}`);
+    revalidatePath(`/empresas/${empresaAtual.slug}/editar`);
 
     return {
       ok: true,
@@ -72,7 +112,9 @@ export async function salvarEmpresa(
     return {
       ok: false,
       mensagem: "",
-      erros: { geral: "Não foi possível salvar o perfil. Tente novamente." },
+      erros: {
+        geral: "Não foi possível salvar o perfil. Tente novamente.",
+      },
       valores,
     };
   }
