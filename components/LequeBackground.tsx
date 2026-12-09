@@ -71,6 +71,7 @@ export default function LequeBackground() {
 
       <style jsx>{`
         .fan-blade {
+          transform: rotate(var(--angle)) scaleY(1);
           animation: openFan 1.8s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
 
@@ -91,6 +92,7 @@ export default function LequeBackground() {
         @media (prefers-reduced-motion: reduce) {
           .fan-blade {
             animation: none;
+            transform: rotate(var(--angle)) scaleY(1);
             opacity: 1;
           }
         }
