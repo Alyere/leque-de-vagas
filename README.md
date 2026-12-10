@@ -2,6 +2,8 @@
 
 Plataforma de divulgação e candidatura a vagas em tecnologia, projetada para conectar talentos em transição de carreira a empresas parceiras.
 
+🔗 **Aplicação publicada (Vercel):** [https://leque-de-vagas-umber.vercel.app](https://leque-de-vagas-umber.vercel.app)
+
 Projeto desenvolvido para a disciplina **Tecnologias para Frontend Avançado (2026.2)** — Centro Universitário UNIESP.
 
 ---
